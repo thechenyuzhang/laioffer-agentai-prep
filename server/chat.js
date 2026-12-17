@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { OpenAIEmbeddings } from "@langchain/openai";
 import { MemoryVectorStore } from "@langchain/classic/vectorstores/memory";
@@ -5,8 +6,8 @@ import { ChatOpenAI } from "@langchain/openai";
 import { PromptTemplate } from "@langchain/core/prompts";
 import { PDFLoader } from "@langchain/community/document_loaders/fs/pdf";
 
-// NOTE: change this default filePath to any of your default file name
-const chat = async (filePath = "./uploads/hbs-lean-startup.pdf", query) => {
+// Requests without a document ID use this single bundled sample.
+const chat = async (filePath = fileURLToPath(new URL("./uploads/hbs-lean-startup.pdf", import.meta.url)), query) => {
   // Get API key from environment
   const apiKey = process.env.OPENAI_API_KEY;
 

@@ -23,6 +23,7 @@ const renderQAStyle = {
 };
 
 const App = () => {
+  const [documentId, setDocumentId] = useState();
   const [conversation, setConversation] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const { Header, Content } = Layout;
@@ -45,7 +46,7 @@ const App = () => {
         </Header>
         <Content style={{ width: "80%", margin: "auto" }}>
           <div style={pdfUploaderStyle}>
-            <PdfUploader />
+            <PdfUploader onDocument={setDocumentId} />
           </div>
 
           <br />
@@ -59,6 +60,7 @@ const App = () => {
         </Content>
         <div style={chatComponentStyle}>
           <ChatComponent
+            documentId={documentId}
             handleResp={handleResp}
             isLoading={isLoading}
             setIsLoading={setIsLoading}

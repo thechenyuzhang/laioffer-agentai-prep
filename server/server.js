@@ -1,49 +1,57 @@
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
-import multer from "multer"; // Import multer
-import chatWithMCP from "./chat-with-mcp.js";
-import chat from "./chat.js";
-
-dotenv.config();
+import multer from "multer";
+import { fileURLToPath } from "node:url";
+import { createDocuments } from "./documents.js";
+import chat from "./chat-with-mcp.js";
 
 const app = express();
-app.use(cors());
+app.use(cors({ exposedHeaders: ["X-Document-Id"] }));
 
-// Configure multer
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, "uploads/");
-  },
-  filename: function (req, file, cb) {
-    cb(null, file.originalname);
-  },
-});
-const upload = multer({ storage: storage });
-
-const PORT = 5001;
-
-let filePath;
+const documents = createDocuments(fileURLToPath(new URL("./uploads/", import.meta.url)));
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const PORT = process.env.PORT || 5001;
 
 app.post("/upload", upload.single("file"), async (req, res) => {
-  // Use multer to handle file upload
-  filePath = req.file.path; // The path where the file is temporarily saved
-  res.send(filePath + " upload successfully.");
+  try {
+    const id = await documents.save(req.file?.buffer);
+    if (!id) return res.status(400).send("Attach a PDF in the file field.");
+    res.set("Cache-Control", "no-store");
+    res.set("X-Document-Id", id);
+    res.send("PDF uploaded successfully.");
+  } catch {
+    res.status(500).send("Cannot save this upload.");
+  }
 });
 
 app.get("/chat", async (req, res) => {
-  // const resp = await chatWithMCP(filePath, req.query.question); // Use MCP-enhanced chat
-  // res.send({
-  //   ragAnswer: resp.ragAnswer,
-  //   mcpAnswer: resp.mcpAnswer,
-  // });
-  const resp = await chatWithMCP(filePath, req.query.question); // Use MCP-enhanced chat
-  res.send({
-    ragAnswer: resp.ragAnswer,
-    mcpAnswer: resp.mcpAnswer,
-  });
+  res.set("Cache-Control", "no-store");
+  const { question } = req.query;
+  if (typeof question !== "string" || !question.trim()) {
+    return res.status(400).send("A question is required.");
+  }
+  const id = req.get("X-Document-Id");
+  const path = documents.lookup(id);
+  if (id !== undefined && !path) {
+    return res.status(404).send("Document unavailable. Please upload again.");
+  }
+  try {
+    // An absent ID selects the bundled sample, never another user's last upload.
+    const response = await chat(path, question.trim());
+    res.json({ ragAnswer: response.ragAnswer, mcpAnswer: response.mcpAnswer });
+  } catch {
+    res.status(502).send("Unable to answer this question.");
+  }
+});
+
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  if (!(error instanceof multer.MulterError)) return res.status(400).send("Invalid request.");
+  const tooLarge = error.code === "LIMIT_FILE_SIZE";
+  res.status(tooLarge ? 413 : 400).send(tooLarge ? "PDF exceeds 10 MiB." : "Invalid upload.");
 });
 
 app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
+  console.log("Server is running on port", PORT);
 });

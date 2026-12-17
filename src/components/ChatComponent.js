@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react"; // Import useState
 import axios from "axios";
+import { DOMAIN } from "../api";
 import { Button, Input } from "antd";
 import { AudioOutlined } from "@ant-design/icons";
 import SpeechRecognition, {
@@ -9,15 +10,13 @@ import Speech from "speak-tts";
 
 const { Search } = Input;
 
-const DOMAIN = "http://localhost:5001";
-
 const searchContainer = {
   display: "flex",
   justifyContent: "center",
 };
 
 const ChatComponent = (props) => {
-  const { handleResp, isLoading, setIsLoading } = props;
+  const { handleResp, isLoading, setIsLoading, documentId } = props;
   // Define a state variable to keep track of the search value
   const [searchValue, setSearchValue] = useState("");
   const [isChatModeOn, setIsChatModeOn] = useState(false);
@@ -113,24 +112,28 @@ const ChatComponent = (props) => {
   };
 
   const onSearch = async (question) => {
+    if (!question.trim() || isLoading) return;
     // Clear the search input
     setSearchValue("");
     setIsLoading(true);
 
     try {
       const response = await axios.get(`${DOMAIN}/chat`, {
+        headers: documentId ? { "X-Document-Id": documentId } : {},
         params: {
           question,
         },
       });
-      const answer = `content says ${response.data.ragAnswer} and web says ${response.data.mcpAnswer}`;
+      const answer = `content says ${response.data.ragAnswer} and the agent says ${response.data.mcpAnswer}`;
       handleResp(question, response.data);
-      if (isChatModeOn) {
+      if (isChatModeOn && speech) {
         talk(answer);
       }
-    } catch (error) {
-      console.error(`Error: ${error}`);
-      handleResp(question, error);
+    } catch {
+      handleResp(question, {
+        ragAnswer: "Request failed. Check the server and selected PDF.",
+        mcpAnswer: "Unavailable.",
+      });
     } finally {
       setIsLoading(false);
     }

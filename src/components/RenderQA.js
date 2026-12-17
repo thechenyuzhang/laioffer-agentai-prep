@@ -80,7 +80,7 @@ const RenderQA = (props) => {
                   <div style={ragAnswerStyle}>{each.answer.ragAnswer}</div>
                 </div>
                 <div style={answerContainer}>
-                  <div style={answerLabel}>MCP Answer (with web search):</div>
+                  <div style={answerLabel}>Agent answer (optional web search)</div>
                   <div style={mcpAnswerStyle}>{each.answer.mcpAnswer}</div>
                 </div>
               </div>

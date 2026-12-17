@@ -4,9 +4,7 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import dotenv from "dotenv";
-
-dotenv.config();
+// The parent process forwards SERPAPI_KEY. Keep stdout reserved for MCP.
 
 /**
  * Search the web using SerpAPI
@@ -23,8 +21,10 @@ const searchWeb = async (query) => {
     const url = `https://serpapi.com/search.json?q=${encodeURIComponent(
       query
     )}&api_key=${apiKey}`;
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error("Search request failed");
     const results = await response.json();
+    if (results.error) throw new Error("Search failed");
 
     // Format the results
     let formattedResults = `Web Search Results for: ${query}\n\n`;
@@ -57,13 +57,13 @@ const searchWeb = async (query) => {
         },
       ],
     };
-  } catch (error) {
-    console.error("Error in web search:", error);
+  } catch {
+    console.error("Web search unavailable");
     return {
       content: [
         {
           type: "text",
-          text: `Web search encountered an error: ${error.message}`,
+          text: "Web search unavailable.",
         },
       ],
       isError: true,
@@ -145,7 +145,7 @@ async function main() {
   console.error("SerpAPI MCP server running on stdio");
 }
 
-main().catch((error) => {
-  console.error("Fatal error in main():", error);
+main().catch(() => {
+  console.error("Unable to start the search server.");
   process.exit(1);
 });

@@ -1,70 +1,59 @@
-# Getting Started with Create React App
+# Agent AI · Compare a PDF answer with an agent's follow-up
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+What did a document say, and what extra information would change the
+answer today? This teaching app puts two responses beside the same
+question. The first comes from document retrieval. A second agent can
+reuse that response and optionally request a web search over the Model
+Context Protocol (MCP).
 
-## Available Scripts
+Try comparing “How does the author define an experiment?” with “Has the
+author revised that definition since publication?” The second question
+may require outside evidence. The presence of an agent response alone
+does not establish that a search occurred.
 
-In the project directory, you can run:
+## Follow a question through the code
 
-### `npm start`
+1. [The uploader](src/components/PdfUploader.js) sends one PDF as `file` to
+   `POST /upload`. The React client retains the returned `X-Document-Id`
+   in memory and passes it to `GET /chat?question=...`. Until a document
+   is selected, the server uses `server/uploads/hbs-lean-startup.pdf`.
+2. [The retrieval step](server/chat.js) splits text into 500-character
+   chunks without overlap, embeds them and builds a temporary vector
+   store for each question.
+3. [The agent](server/chat-with-mcp.js) has access to `document_answer`
+   and `search_web`. The latter starts a [local MCP server](server/mcp-server.js)
+   over stdio on demand. The UI displays `ragAnswer` and `mcpAnswer`.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## First check without external services
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+Use Node.js 20+ from the repository root.
 
-### `npm test`
+```sh
+node --test server/documents.test.js
+```
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+The test uses synthetic bytes to check that two uploads select different
+files and an unknown ID cannot select one. It does not parse a PDF or
+invoke a model.
 
-### `npm run build`
+## Run the teaching demo
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+The React client and Express server have separate package manifests.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+```sh
+npm ci
+npm --prefix server install
+npm run dev
+```
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+By default the client runs on port 3000 and the API on 5001. If changing
+the API port, set `REACT_APP_DOMAIN` in the client to the matching base
+URL. Configure `OPENAI_API_KEY` and, for search, `SERPAPI_KEY` only in
+the server environment. Provider calls can incur charges. Asking a
+question can send document text and search terms to external services.
 
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+Uploads are limited to 10 MiB and checked for a PDF header. Restarting
+the server invalidates the ID map. Uploaded files remain on disk in
+`server/uploads/`. Keep this unauthenticated demo private, use only
+documents cleared for sharing and remove your test uploads afterwards.
+The file ID selects a document and does not authenticate its owner.
