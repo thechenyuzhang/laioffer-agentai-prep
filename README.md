@@ -1,17 +1,20 @@
-# Agent AI · Compare a PDF answer with an agent's follow-up
+# Agent AI · Did the second answer add evidence?
 
-What did a document say, and what extra information would change the
-answer today? This teaching app puts two responses beside the same
-question. The first comes from document retrieval. A second agent can
-reuse that response and optionally request a web search over the Model
-Context Protocol (MCP).
+A document assistant and an agent answer the same question. The agent can reuse the document answer or call a web search tool. A longer answer in the second panel can look like corroboration even when both panels rely on the same passage.
 
-Try comparing “How does the author define an experiment?” with “Has the
-author revised that definition since publication?” The second question
-may require outside evidence. The presence of an agent response alone
-does not establish that a search occurred.
+## A classroom exercise
 
-## Follow a question through the code
+Give the class a fictional PDF containing one sentence, “For the May pilot, an active reader opened at least one article per week.” Ask **How does the program define an active reader, and is that still the rule?**
+
+| Step | What I would ask the class to underline |
+| --- | --- |
+| Read the document answer | The threshold of one article a week and the qualification “for the May pilot.” |
+| Read the agent’s answer | Any assertion about the current rule. Which dated source supports it? |
+| Compare | If the only evidence is the same PDF, leave the current rule unresolved. |
+
+These are expectations for discussion. The example is synthetic. A second response alone cannot establish that a search occurred.
+
+## From upload to follow-up
 
 1. [The uploader](src/components/PdfUploader.js) sends one PDF as `file` to
    `POST /upload`. The React client retains the returned `X-Document-Id`
@@ -36,7 +39,8 @@ The test uses synthetic bytes to check that two uploads select different
 files and an unknown ID cannot select one. It does not parse a PDF or
 invoke a model.
 
-## Run the teaching demo
+<details>
+<summary>Run the teaching demo and review upload privacy</summary>
 
 The React client and Express server have separate package manifests.
 
@@ -57,3 +61,5 @@ the server invalidates the ID map. Uploaded files remain on disk in
 `server/uploads/`. Keep this unauthenticated demo private, use only
 documents cleared for sharing and remove your test uploads afterwards.
 The file ID selects a document and does not authenticate its owner.
+
+</details>
